@@ -1,3 +1,16 @@
+---
+skill_invocation_notation: >
+  Top-level skill entrypoints use SKILL.md. Parent-scoped subskill entrypoints use
+  SKILL-MAIN.md and are loaded explicitly through their parent; nested SKILL.md is
+  accepted only as legacy input when SKILL-MAIN.md is absent.
+  Skill and subskill entrypoints use bare object paths: `X` invokes skill X and
+  `X->Y->Z` invokes subskill Z. Subcommands use parenthesized components:
+  `X->cmd()` invokes a direct subcommand, `X->Y->cmd()` invokes a subcommand of
+  subskill Y, and `X->parent()->child()` invokes child subcommand child exposed
+  by parent subcommand parent. Intermediate subcommands act as object generators.
+  Forms such as `X()` and `X->Y()` are invalid for skill or subskill entrypoints.
+---
+
 # Execplan Contract Intent
 
 This note records the intended direction for generated execplans. It is not a validator and is not part of runtime skill routing.
@@ -41,7 +54,7 @@ Scaffold-owned starter files should be materialized centrally by `scripts/scaffo
 - `execplan-finalize-docs` for scaffold-owned `execplan/README.md` and named docs starters;
 - `execplan-adr` for one accepted execplan ADR file.
 
-Runtime routed pages should reference `subskills/reference/scaffold-surface.md` and the relevant profile names instead of restating starter file bodies inline.
+Runtime routed pages should reference `references/scaffold-surface.md` and the relevant profile names instead of restating starter file bodies inline.
 
 `init` owns project-context capture. It may use an explicit project root or project context supplied by the user, otherwise it performs lightweight nearby project detection and writes the result to `intention/project-context.md`. `create-intention` does not perform project scanning.
 
@@ -104,7 +117,7 @@ execplan-specs-process
                   -> execplan-finalize
 ```
 
-`execplan-specs-process` emits the canonical process overview at `execplan/specs/collab/collab-overview.md`. It captures phases, events, handoffs, tick responsibilities, ownership, terminal posture, recovery posture, and provisional participant, message, state, or record families. It should also include a human-readable process explanation in two executable-looking views: Python-style pseudocode in fenced `python` blocks with inline comments for conditions/actions/state effects/stopping points, and a high-level Mermaid `sequenceDiagram` in a fenced `mermaid` block. Later stages derive concrete contracts and operational surfaces from that model. Do not use a flat `execplan/specs/process.md` as the primary process document.
+`execplan-specs-process` emits the canonical process overview at `execplan/specs/collab/collab-overview.md`. It captures phases, events, handoffs, tick responsibilities, ownership, terminal posture, recovery posture, and provisional participant, message, state, or record families. It should also include a human-readable process explanation in two executable-looking views: Python-style pseudocode in fenced `python` blocks with inline comments for conditions/commands/state effects/stopping points, and a high-level Mermaid `sequenceDiagram` in a fenced `mermaid` block. Later stages derive concrete contracts and operational surfaces from that model. Do not use a flat `execplan/specs/process.md` as the primary process document.
 
 `execplan-fast-forward` should first materialize `execplan-shell`, then run all stages in order without optional design questions. `execplan-step-by-step` should first materialize `execplan-stepwise-shell`, then run all stages with one-question-at-a-time generation decisions recorded under `execplan/adrs/`. `update-execplan` should choose the earliest affected stage and rerun downstream stages. `execplan-finalize` is last: it may populate scaffold-owned README/docs starters and finalize a manifest seeded earlier, but it should not add new authoritative behavior that bypasses process, contracts, harness, skills, or agent bindings.
 
@@ -134,7 +147,7 @@ start
 
 `prepare-agents` owns profile and agent preparation first. It materializes launchable project profiles, generated skill bindings, prompt sources, notifier prompt material, memo posture, pending cwd posture, launch facts, and any profile mutation intent that workspace setup will later consume. It relies on Houmao managed-agent creation to preinstall system skills. It does not launch live agents as normal behavior.
 
-`prepare-workspace` adapts generated workspace contracts, generated agent bindings, and prepared agent/profile facts into `houmao-utils-workspace-mgr` inputs. It owns plan/create/validate/summarize routing, workspace-manager interaction, and readiness reporting for workspace docs, worktrees, task `shared-kb/`, task `owner-states/<subdir>/...`, per-agent `states/`, shared resources, validation commands, launch cwd posture, memo seeds, and mutable-path uniqueness.
+`prepare-workspace` adapts generated workspace contracts, generated agent bindings, and prepared agent/profile facts into `houmao-shared-routines->houmao-utils-workspace-mgr` inputs. It owns plan/create/validate/summarize routing, workspace-manager interaction, and readiness reporting for workspace docs, worktrees, task `shared-kb/`, task `owner-states/<subdir>/...`, per-agent `states/`, shared resources, validation commands, launch cwd posture, memo seeds, and mutable-path uniqueness.
 
 Manual workspace setup is valid only when explicit evidence satisfies the generated workspace contract. `validate-loop` checks either `prepare-workspace` output or equivalent manual evidence.
 
@@ -240,7 +253,7 @@ execution_mode: auto | manual
 
 The harness owns loop-local control truth and dynamic lookup. Controllable harnesses should expose read-only status and mode lookup, controlled mode/lifecycle record application, and participant-specific manual context. Useful commands include `control status`, `control get-mode`, `control set-mode`, `control pause`, `control resume`, `control stop`, and `control manual-context`.
 
-Platform mechanics stay outside the generated harness and operator skill. Notifier posture changes route through `houmao-agent-gateway`; prompts route through `houmao-agent-messaging`; ordinary mail operations route through `houmao-agent-email-comms`; inspection routes through `houmao-agent-inspect`.
+Platform mechanics stay outside the generated harness and operator skill. Notifier posture changes route through `houmao-shared-routines->houmao-agent-gateway`; prompts route through `houmao-shared-routines->houmao-agent-messaging`; ordinary mail operations route through `houmao-shared-routines->houmao-agent-email-comms`; inspection routes through `houmao-shared-routines->houmao-agent-inspect`.
 
 Generated on-tick skills should query harness control context before deciding work. In `auto`, the tick performs notifier-prompted follow-up. In `manual`, the tick inspects current mail or state as needed, performs one bounded action, applies records through the harness, sends or replies when required, reports no action when appropriate, and ends the chat turn.
 
@@ -306,7 +319,7 @@ A mature generated loop plan is useful as a reference for the depth of a complet
 - participant role templates separated from concrete agent bindings;
 - generated skills scoped to role events, plus prompt-invoked tick skills for scheduler-like responsibilities;
 - a narrow per-loop harness rather than new Houmao core commands;
-- workspace setup routed through `houmao-utils-workspace-mgr`, defaulting to the standard in-repo workspace flavor with task `shared-kb/`, task `owner-states/<subdir>/...`, per-agent `states/`, and validation command inputs when needed;
+- workspace setup routed through `houmao-shared-routines->houmao-utils-workspace-mgr`, defaulting to the standard in-repo workspace flavor with task `shared-kb/`, task `owner-states/<subdir>/...`, per-agent `states/`, and validation command inputs when needed;
 - generated Markdown metadata marking generated files.
 
 See `reference-execplan-patterns.md` for a more detailed maintainer-oriented reading of the generic pattern.
@@ -329,7 +342,7 @@ Validation should grow from shape checks toward contract checks:
 - validate operator-control skill shape, control state, execution mode, harness control commands, and mode-aware tick behavior when the loop claims lifecycle or manual operation support;
 - validate generated communication and record registries connect schema ids, payload formats, and renderers coherently;
 - validate agent configs include participant identity, prompt source, installed skills, and workspace policy;
-- validate supported workspace setup routes through `houmao-utils-workspace-mgr` rather than generated ad hoc worktree mechanics;
+- validate supported workspace setup routes through `houmao-shared-routines->houmao-utils-workspace-mgr` rather than generated ad hoc worktree mechanics;
 - validate harness dependency posture, feature-scoped declarations, import-failure guidance, optional local requirements, install diagnostics, stale wheelhouse claims, and import bootstrap when generated harness code imports non-stdlib libraries;
 - run harness self-checks when present;
 - report stale or ambiguous generated-source metadata;

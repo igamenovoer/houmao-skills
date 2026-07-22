@@ -1,3 +1,16 @@
+---
+skill_invocation_notation: >
+  Top-level skill entrypoints use SKILL.md. Parent-scoped subskill entrypoints use
+  SKILL-MAIN.md and are loaded explicitly through their parent; nested SKILL.md is
+  accepted only as legacy input when SKILL-MAIN.md is absent.
+  Skill and subskill entrypoints use bare object paths: `X` invokes skill X and
+  `X->Y->Z` invokes subskill Z. Subcommands use parenthesized components:
+  `X->cmd()` invokes a direct subcommand, `X->Y->cmd()` invokes a subcommand of
+  subskill Y, and `X->parent()->child()` invokes child subcommand child exposed
+  by parent subcommand parent. Intermediate subcommands act as object generators.
+  Forms such as `X()` and `X->Y()` are invalid for skill or subskill entrypoints.
+---
+
 # Reference Execplan Patterns
 
 This note records generic patterns extracted from a mature generated `execplan/` package. It is developer reference material only. It is not part of skill execution and does not make any specific domain, topology, toolchain, scheduling policy, or evidence rule global behavior.
@@ -218,7 +231,7 @@ The planner's tick skill is separate from mail-received handlers. It asks the ha
 
 The operator-control skill is loop-bound, so it carries the concrete loop slug and generated package paths instead of asking the operator to restate loop identity for every lifecycle action. It routes platform mechanics to maintained Houmao skills while using generated harness control commands for run state, execution mode, and operator intent records.
 
-Workspace setup in this abstract example is not implemented by generated role skills or agent preparation. The generated workspace contract should provide policy and structured inputs for `prepare-workspace`, which routes supported layouts through `houmao-utils-workspace-mgr` `plan`, `create`, `validate`, and `summarize`; the default is the standard `in-repo` flavor with task `shared-kb/` for cross-run knowledge, task `owner-states/<subdir>/...` for per-run task-owner bookkeeping, per-agent `repo/` worktrees for source mutation, per-agent `states/` for agent-local bookkeeping, and validation commands when project-scope readiness checks are known.
+Workspace setup in this abstract example is not implemented by generated role skills or agent preparation. The generated workspace contract should provide policy and structured inputs for `prepare-workspace`, which routes supported layouts through `houmao-shared-routines->houmao-utils-workspace-mgr` `plan`, `create`, `validate`, and `summarize`; the default is the standard `in-repo` flavor with task `shared-kb/` for cross-run knowledge, task `owner-states/<subdir>/...` for per-run task-owner bookkeeping, per-agent `repo/` worktrees for source mutation, per-agent `states/` for agent-local bookkeeping, and validation commands when project-scope readiness checks are known.
 
 `prepare-agents`, workspace readiness through `prepare-workspace` or equivalent manual evidence, `validate-loop`, `launch-agents`, and `start` are separate ordered execution stages. `prepare-agents` resolves concrete agent/profile and launch facts first. `prepare-workspace` consumes those facts with generated workspace contracts to prepare or verify workspace facts. `validate-loop` checks concrete pre-launch readiness, including workspace, mailbox/gateway/notifier, harness, run artifact, state, launchability, and no in-chat waiting posture. `launch-agents` starts prepared agents and reports live-agent/session facts. `start` sends the first loop trigger after agents are live. After launch, `<loop-slug>-operator-control` is the loop-local lifecycle surface for status, start, pause, resume, stop, recover, mode switching, and manual stepping when those operations apply.
 
@@ -300,7 +313,7 @@ A mature execplan can use purpose-based specs instead of one monolithic contract
 - `specs/collab/`: scheduling policy, topology, collaboration records, and loop behavior.
 - `specs/comms/`: message template registry, JSON schemas, and Markdown renderers.
 - `specs/state/`: state schema, migrations, seed data, and invariants when runtime state is needed.
-- `specs/workspace/`: repository, command, workspace, standard workspace-manager surfaces, validation command contracts, and inputs for `houmao-utils-workspace-mgr`.
+- `specs/workspace/`: repository, command, workspace, standard workspace-manager surfaces, validation command contracts, and inputs for `houmao-shared-routines->houmao-utils-workspace-mgr`.
 - `specs/run/`: run directory layout, durable artifact preservation, audit, status, and recovery posture.
 - `specs/participants/`: abstract role templates and stable role instances.
 
@@ -396,7 +409,7 @@ The default generic families are `freeform-notice` and `ack`. `freeform-notice` 
 
 When runtime state exists, the harness may expose `email schema|validate|render|apply|query` commands. Those commands inspect schemas, validate TOML payloads, render Markdown, apply loop-local payload lifecycle or mail-caused records, and query recorded payload posture. They must not become mailbox delivery; actual send, read, reply, archive, mailbox binding, and gateway behavior remain delegated to maintained Houmao mail skills.
 
-The maintained skill boundary is part of the default: `houmao-mailbox-mgr` owns mailbox administration, `houmao-agent-email-comms` owns ordinary mail operations, `houmao-process-emails-via-gateway` owns notifier-driven open-mail rounds, `houmao-agent-messaging` owns managed-agent communication routing, and `houmao-agent-gateway` owns gateway lifecycle and posture.
+The maintained skill boundary is part of the default: `houmao-shared-routines->houmao-mailbox-mgr` owns mailbox administration, `houmao-shared-routines->houmao-agent-email-comms` owns ordinary mail operations, `houmao-shared-routines->houmao-process-emails-via-gateway` owns notifier-driven open-mail rounds, `houmao-shared-routines->houmao-agent-messaging` owns managed-agent communication routing, and `houmao-shared-routines->houmao-agent-gateway` owns gateway lifecycle and posture.
 
 The general lesson is to preserve a schema/render registry for generated communication protocols whenever agents exchange operational work, rather than relying on freeform mail conventions alone. Freeform mail can still exist for operator notices, escalation, or unsupported cases, but ordinary loop work should prefer generated schemas and renderers.
 

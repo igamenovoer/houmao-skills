@@ -1,3 +1,16 @@
+---
+skill_invocation_notation: >
+  Top-level skill entrypoints use SKILL.md. Parent-scoped subskill entrypoints use
+  SKILL-MAIN.md and are loaded explicitly through their parent; nested SKILL.md is
+  accepted only as legacy input when SKILL-MAIN.md is absent.
+  Skill and subskill entrypoints use bare object paths: `X` invokes skill X and
+  `X->Y->Z` invokes subskill Z. Subcommands use parenthesized components:
+  `X->cmd()` invokes a direct subcommand, `X->Y->cmd()` invokes a subcommand of
+  subskill Y, and `X->parent()->child()` invokes child subcommand child exposed
+  by parent subcommand parent. Intermediate subcommands act as object generators.
+  Forms such as `X()` and `X->Y()` are invalid for skill or subskill entrypoints.
+---
+
 # Extension Guide
 
 This guide is for developers revising `houmao-agent-loop-pro`. It is not part of the skill execution path.
@@ -7,17 +20,17 @@ This guide is for developers revising `houmao-agent-loop-pro`. It is not part of
 Keep these responsibilities separate:
 
 - `SKILL.md`: activation, routing, global boundaries, and the required root vocabulary.
-- `subskills/reference/`: shared runtime guidance read by routed operation pages through `Read First` sections.
-- `subskills/authoring/`: source creation, source refinement, execplan generation, validation, and execplan updates.
-- `subskills/execution/`: operating a validated execplan through generated contracts and maintained Houmao surfaces.
+- `references/`: shared runtime guidance read by routed operation pages through `Read First` sections.
+- `commands/authoring/`: source creation, source refinement, execplan generation, validation, and execplan updates.
+- `commands/execution/`: operating a validated execplan through generated contracts and maintained Houmao surfaces.
 - `scripts/scaffold.py` plus `assets/scaffolds/`: shared ownership for scaffold-owned starter files and directory shells.
 - `dev/design/`: rationale for maintainers only.
 
 Do not put long design rationale into execution-facing pages. Those pages should stay concise and actionable for the active agent.
 
-Do not put runtime guidance that agents must follow only in `dev/design/`. Move shared execution guidance to `subskills/reference/`, then let operation pages name the needed references in `Read First`.
+Do not put runtime guidance that agents must follow only in `dev/design/`. Move shared execution guidance to `references/`, then let operation pages name the needed references in `Read First`.
 
-Keep `SKILL.md` as a router. If it starts accumulating scaffold profiles, generated-contract details, bookkeeping rules, mail-runtime details, or platform-boundary details, move that material to a reference page and leave a concise pointer.
+Keep `SKILL-MAIN.md` as a router. If it starts accumulating scaffold profiles, generated-contract details, bookkeeping rules, mail-runtime details, or platform-boundary details, move that material to a reference page and leave a concise pointer.
 
 Do not duplicate scaffold-owned starter file bodies across routed pages. If the initial README, manifest seed, named docs starter, or execplan ADR shape changes, update the packaged scaffold assets first and then keep the routed pages aligned to the profile names that own them.
 
@@ -88,7 +101,7 @@ Execution should compose existing Houmao operation surfaces. Keep managed-agent 
 Keep execution preparation and readiness validation as separate ordered stages:
 
 - `prepare-agents` materializes project profiles, concrete agent/profile facts, generated skill bindings, notifier prompt posture, memo/cwd posture, and launch facts;
-- `prepare-workspace` adapts generated workspace contracts, generated agent bindings, and prepared agent/profile facts to `houmao-utils-workspace-mgr` `plan`, `create`, `validate`, or `summarize` inputs, then reports readiness facts; explicit manual evidence may replace this command only when it satisfies the generated workspace contract;
+- `prepare-workspace` adapts generated workspace contracts, generated agent bindings, and prepared agent/profile facts to `houmao-shared-routines->houmao-utils-workspace-mgr` `plan`, `create`, `validate`, or `summarize` inputs, then reports readiness facts; explicit manual evidence may replace this command only when it satisfies the generated workspace contract;
 - `validate-loop` checks concrete pre-launch readiness before `launch-agents`;
 - `launch-agents` launches prepared participants through maintained Houmao launch surfaces and does not send loop-start work;
 - `start` sends the first loop trigger after agents are live and does not launch agents;
