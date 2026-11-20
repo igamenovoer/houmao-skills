@@ -9,37 +9,23 @@
 
 If the request does not map cleanly to these steps, use the native planning tool to build a step-by-step plan from this command procedure, its owning skill constraints, available references, and the user request, then execute the plan.
 
-Use `POST /v1/mail/peek` to inspect one selected message without marking it read. Use `POST /v1/mail/read` only when you intentionally want to inspect the message and mark it read.
+Use `POST /v1/mail/{channel}/peek` to inspect one selected message without marking it read. Use `POST /v1/mail/{channel}/read` only when you intentionally want to inspect the message and mark it read.
 
-Use `POST /v1/mail/list` to inspect the current inbox queue, then choose which `message_ref` to act on next.
+Use `POST /v1/mail/{channel}/list` to inspect the current inbox queue, then choose which `message_ref` to act on next.
 
 Treat `message_ref` and `thread_ref` as opaque identifiers.
 
-Peek example:
+Check `content_complete`, `content_limit_bytes`, and `content_limit_reason` on selected content. A false completeness flag or explicit provider limit means the returned text is partial. Use an authorized retrieval path only when the response supplies one; otherwise report the missing content instead of inventing a blob URL or claiming full inspection.
+
+Use the scoped commands with the current channel and binding.
 
 ```bash
-curl -sS -X POST "$GATEWAY_BASE_URL/v1/mail/peek" \
-  -H 'content-type: application/json' \
-  --data '{"schema_version":1,"message_ref":"<opaque message_ref>"}'
-```
-
-Read example:
-
-```bash
-curl -sS -X POST "$GATEWAY_BASE_URL/v1/mail/read" \
-  -H 'content-type: application/json' \
-  --data '{"schema_version":1,"message_ref":"<opaque message_ref>"}'
+houmao-mgr agents self mail peek --channel "$MAIL_CHANNEL" --expected-binding-id "$BINDING_ID" --message-ref "$MESSAGE_REF"
+houmao-mgr agents self mail read --channel "$MAIL_CHANNEL" --expected-binding-id "$BINDING_ID" --message-ref "$MESSAGE_REF"
 ```
 
 When multiple open messages exist:
 
 - use the metadata returned by `list`,
 - choose the message or messages to inspect,
-- re-list if the inbox snapshot may have changed before taking more actions.
-
-When no live gateway facade is available, run the direct fallback command for the selected message:
-
-```bash
-<chosen houmao-mgr launcher> agents self mail peek --message-ref <message_ref>
-<chosen houmao-mgr launcher> agents self mail read --message-ref <message_ref>
-```
+- stop the current page chain if its cursor becomes stale, and preserve the same channel/binding for any separately requested fresh triage.
