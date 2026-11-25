@@ -11,21 +11,23 @@ If the request does not map cleanly to these steps, use the native planning tool
 
 Use this action when the caller is acting as operator and needs to deliver one operator-origin note into a managed agent mailbox.
 
-When the caller is outside the Houmao managed-agent runtime, or current discovery shows there is no usable live gateway for the current session, run the direct fallback command:
+Select the agent and current binding explicitly.
 
 ```bash
-<chosen houmao-mgr launcher> agents single --agent-id <agent-id> mail post --subject <subject> --body-content <body>
+houmao-mgr agents single --agent-id "$AGENT_ID" mail post --channel "$MAIL_CHANNEL" \
+  --expected-binding-id "$BINDING_ID" --subject "$SUBJECT" --body-content "$BODY"
 ```
 
-When the exact target managed-agent `gateway.base_url` is already known for this turn, `POST /v1/mail/post` is also supported:
+Report the first receipt's status and top-level `message_ref`. The receipt's `address` and `binding_id` identify the selected recipient mailbox. Its `sender_address` identifies the operator. Use the recipient's original scope to inspect the posted message, even if the recipient has since archived it.
 
 ```bash
-curl -sS -X POST "$GATEWAY_BASE_URL/v1/mail/post" \
-  -H 'content-type: application/json' \
-  --data '{"schema_version":1,"subject":"...","body_content":"...","attachments":[]}'
+houmao-mgr --print-json agents single --agent-id "$AGENT_ID" mail peek \
+  --channel "$MAIL_CHANNEL" --expected-binding-id "$BINDING_ID" --message-ref "$POST_REF"
 ```
 
-Use the exact `gateway.base_url` resolved for the selected managed agent when taking the gateway route.
+If the post outcome is uncertain, inspect the same target binding's inbox and archive where authorized. Report the outcome as unresolved if the evidence is inconclusive.
+
+A gateway post requires `mail.post` on the selected binding. A request carrying owner-file attachments also requires `mail.attachment.owner_file` on that binding. Use the configured owner-side administrator signer for the ordinary scoped CLI on a keyed gateway. A detached gateway uses the separately authorized manager path. [Write Permissions](../references/endpoint-contract.md#write-permissions)
 
 This action is filesystem-only in v1. It delivers from the reserved sender `HOUMAO-operator@houmao.localhost`, refuses Stalwart-backed execution, and does not allow live TUI submission fallback.
 

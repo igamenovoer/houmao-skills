@@ -9,18 +9,20 @@
 
 If the request does not map cleanly to these steps, use the native planning tool to build a step-by-step plan from this command procedure, its owning skill constraints, available references, and the user request, then execute the plan.
 
-Use `POST /v1/mail/reply` with the opaque `message_ref` of the message you are replying to.
+Reply using the opaque message reference and the current channel and binding.
 
 ```bash
-curl -sS -X POST "$GATEWAY_BASE_URL/v1/mail/reply" \
-  -H 'content-type: application/json' \
-  --data '{"schema_version":1,"message_ref":"<opaque message_ref>","body_content":"...","attachments":[]}'
+houmao-mgr agents self mail reply --channel "$MAIL_CHANNEL" --expected-binding-id "$BINDING_ID" \
+  --message-ref "$MESSAGE_REF" --body-content "$BODY"
 ```
 
-Do not reconstruct transport-local threading identifiers yourself.
-
-When no live gateway facade is available, run the direct fallback command:
+Report the first receipt's status and top-level `message_ref`. The receipt's `parent_message_ref` identifies the message you replied to. Set `REPLY_REF` from the verified receipt's `message_ref` when you need the new reply's details.
 
 ```bash
-<chosen houmao-mgr launcher> agents self mail reply --message-ref <message_ref> --body-content <body>
+houmao-mgr --print-json agents self mail peek --channel "$MAIL_CHANNEL" \
+  --expected-binding-id "$BINDING_ID" --message-ref "$REPLY_REF"
 ```
+
+Choose JSON on the first reply or on `peek`. If the outcome remains uncertain, check `mail list --box sent` on the replying agent's original binding. Use the parent's thread as a correlation hint. If the sent-box evidence is inconclusive, report the reply outcome as unresolved. An answered parent alone cannot confirm this particular reply.
+
+A gateway reply requires `mail.reply` on the selected binding. A request carrying owner-file attachments also requires `mail.attachment.owner_file` on that binding. Keep transport-local threading identifiers opaque. [Write Permissions](../references/endpoint-contract.md#write-permissions)

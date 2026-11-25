@@ -2,19 +2,45 @@
 name: houmao-agent-messaging
 description: Use when an already-running Houmao managed agent needs a prompt, interrupt, gateway queue item, raw terminal input, mailbox handoff, or context reset.
 license: MIT
-skill_invocation_notation: >
-  Top-level skill entrypoints use SKILL.md. Parent-scoped subskill entrypoints use
-  SKILL-MAIN.md and are loaded explicitly through their parent; nested SKILL.md is
-  accepted only as legacy input when SKILL-MAIN.md is absent.
-  Skill and subskill entrypoints use bare object paths: `X` invokes skill X and
-  `X->Y->Z` invokes subskill Z. Subcommands use parenthesized components:
-  `X->cmd()` invokes a direct subcommand, `X->Y->cmd()` invokes a subcommand of
-  subskill Y, and `X->parent()->child()` invokes child subcommand child exposed
-  by parent subcommand parent. Intermediate subcommands act as object generators.
-  Forms such as `X()` and `X->Y()` are invalid for skill or subskill entrypoints.
+metadata:
+  skill_invocation_notation: >
+    Top-level skill entrypoints use SKILL.md. Parent-scoped subskill entrypoints use
+    SKILL-MAIN.md and are loaded explicitly through their parent; nested SKILL.md is
+    accepted only as legacy input when SKILL-MAIN.md is absent.
+    Skill and subskill entrypoints use bare object paths: `X` invokes skill X and
+    `X->Y->Z` invokes subskill Z. Subcommands use parenthesized components:
+    `X->cmd()` invokes a direct subcommand, `X->Y->cmd()` invokes a subcommand of
+    subskill Y, and `X->parent()->child()` invokes child subcommand child exposed
+    by parent subcommand parent. Intermediate subcommands act as object generators.
+    Forms such as `X()` and `X->Y()` are invalid for skill or subskill entrypoints.
 ---
 
 # Houmao Agent Messaging
+
+## Workflow
+
+Before starting the workflow, answer explicit skill-help intent from `## Help` and stop.
+
+1. Select an operation from **Subcommands** and apply **Actor Frame Gate**.
+2. If the request is really about generic read-only inspection of liveness, mailbox posture, logs, runtime artifacts, or tmux backing, route it to `houmao-shared-routines->houmao-agent-inspect` instead of handling it as messaging.
+3. Recover the target managed-agent selector from the current prompt first and recent chat context second when it was stated explicitly.
+4. If the selected action still lacks a required target or explicit message input, ask the user in Markdown before proceeding.
+5. Choose one `houmao-mgr` launcher for the current turn:
+   - first run `command -v houmao-mgr` and use the `houmao-mgr` already on `PATH` when present
+   - if that lookup fails, use `uv tool run --from houmao houmao-mgr`
+   - only if the PATH lookup and uv-managed fallback do not satisfy the turn, choose the appropriate development launcher such as `pixi run houmao-mgr`, repo-local `.venv/bin/houmao-mgr`, or project-local `uv run houmao-mgr`
+   - if the user explicitly asks for a specific launcher, follow that request instead of the default order
+6. Reuse that same chosen launcher for the selected messaging action.
+7. Use managed records and capabilities to resolve the target. Select a peer with `agents single --agent-id` or `--agent-name`, select verified self with `agents self`, or preserve the caller's pair-managed `/houmao/agents/*` scope.
+8. When an ordinary mail request supplies a name, resolve its address for the selected channel using `agents single ... mail resolve-live`. Published contact is sufficient for addressing the message. Hand off delivery through the verified sender's `agents self mail send --channel <channel>` workflow in `houmao-shared-routines->houmao-agent-email-comms`. Reserve gateway verification for tasks that require it, such as a notifier-driven open-mail round in `houmao-shared-routines->houmao-process-emails-via-gateway`.
+9. Use direct gateway HTTP only with the exact live target and its supported authorization. Use `houmao-shared-routines->houmao-agent-access` when the caller needs an independently signed request.
+10. Load the selected command page from **Subcommands**.
+11. Use the local references only when you need the intent matrix or the managed-agent HTTP route summary:
+   - `references/intent-matrix.md`
+   - `references/managed-agent-http.md`
+
+
+If the request does not map cleanly to this workflow, use the native planning tool to build a step-by-step plan from the owning skill, this procedure, its constraints, available references, and the user request, then execute the plan.
 
 ## Actor Frame Gate
 
@@ -25,7 +51,7 @@ This parent-scoped routine loads only through `houmao-shared-routines`. Require 
 
 Do not infer target identity from the current pane or promote an agent caller into the admin actor.
 
-Use this Houmao skill when you need to communicate with an already-running Houmao-managed agent, whether the caller is another agent with an installed Houmao skill home or an external operator working from outside the managed session. If the real task is generic read-only managed-agent inspection rather than communication, use `houmao-shared-routines->houmao-agent-inspect` instead.
+Use this Houmao skill to communicate with a managed agent as a verified agent or an external operator. Prompts need a reachable runtime. Mail can reach a registered address while the recipient is offline. For generic read-only inspection, use `houmao-shared-routines->houmao-agent-inspect`.
 
 The trigger word `houmao` is intentional. Enter this parent-scoped routine only through `houmao-shared-routines->houmao-agent-messaging`; never invoke its logical id as a standalone skill.
 
@@ -39,7 +65,7 @@ Available functionality:
 
 - Discover target agents and current gateway or mailbox capability.
 - Send ordinary prompts, interrupts, policy-controlled gateway prompts, and raw key input.
-- Route mailbox handoff work to the correct mailbox skill after resolving live bindings.
+- Resolve recipient contact and route mailbox work through `mail` (alias `mail-handoff`).
 - Apply reset-context or reset-then-send workflow guidance.
 
 Common starting prompts:
@@ -58,16 +84,17 @@ Related skills and boundaries:
 
 ## Subcommands
 
-This packaged skill covers exactly these managed-agent communication and control actions:
-
-- `help` (read-only meta operation)
-- `discover`
-- `prompt`
-- `interrupt`
-- `gateway-queue`
-- `send-keys`
-- `mail-handoff`
-- `reset-context`
+| Subcommand | Detail | Use For |
+| --- | --- | --- |
+| `help` | [Help](#help) | Read-only usage. |
+| `discover` | [Discover](commands/discover.md) | Resolve identity, liveness, or messaging capability. |
+| `request` | [Request](commands/request.md) | Send quoted work through the target's requester permission. |
+| `prompt` | [Prompt](commands/prompt.md) | Submit one verbatim managed prompt with direct-input authority. |
+| `interrupt` | [Interrupt](commands/interrupt.md) | Request a transport-neutral interruption. |
+| `gateway-queue` | [Gateway Queue](commands/gateway-queue.md) | Use explicit gateway admission or queue behavior. |
+| `send-keys` | [Send Keys](commands/send-keys.md) | Deliver exact raw TUI keys. Alias `raw-input`. |
+| `mail` | [Mail](commands/mail.md) | Resolve contact and route to mailbox delivery. Alias `mail-handoff`. |
+| `reset-context` | [Reset Context](commands/reset-context.md) | Reset or select a supported conversation context. |
 
 Supported surfaces for this skill include:
 
@@ -92,43 +119,6 @@ This packaged skill does not cover:
 - gateway attach or detach lifecycle work
 - direct filesystem editing under runtime or mailbox paths
 
-## Workflow
-
-Before starting the workflow, answer explicit skill-help intent from `## Help` and stop.
-
-1. Identify which messaging intent the user actually wants: discovery, ordinary prompt with gateway preference, interrupt, explicit gateway prompt admission, raw control input, mailbox handoff, or reset-context.
-2. If the request is really about generic read-only inspection of liveness, mailbox posture, logs, runtime artifacts, or tmux backing, route it to `houmao-shared-routines->houmao-agent-inspect` instead of handling it as messaging.
-3. Recover the target managed-agent selector from the current prompt first and recent chat context second when it was stated explicitly.
-4. If the selected action still lacks a required target or explicit message input, ask the user in Markdown before proceeding.
-5. Choose one `houmao-mgr` launcher for the current turn:
-   - first run `command -v houmao-mgr` and use the `houmao-mgr` already on `PATH` when present
-   - if that lookup fails, use `uv tool run --from houmao houmao-mgr`
-   - only if the PATH lookup and uv-managed fallback do not satisfy the turn, choose the appropriate development launcher such as `pixi run houmao-mgr`, repo-local `.venv/bin/houmao-mgr`, or project-local `uv run houmao-mgr`
-   - if the user explicitly asks for a specific launcher, follow that request instead of the default order
-6. Reuse that same chosen launcher for the selected messaging action.
-7. Prefer the managed-agent seam first:
-   - `houmao-mgr agents single ...` for selected-agent CLI-driven work
-   - `houmao-mgr agents self ...` for current-session CLI-driven work
-   - `/houmao/agents/*` for pair-managed HTTP control
-8. Before ordinary prompt or mailbox handoff work, resolve current live gateway capability unless the current prompt or recent chat context already provides that fact explicitly:
-   - use `houmao-mgr agents single ... gateway status`, `houmao-mgr agents self gateway status`, or `GET /houmao/agents/{agent_ref}/gateway` for prompt-lane gateway decisions
-   - use `houmao-mgr agents single ... mail resolve-live`, `houmao-mgr agents self mail resolve-live`, or `GET /houmao/agents/{agent_ref}/mail/resolve-live` for mailbox bindings and the exact live `gateway.base_url`
-   - when mailbox work is required, use that discovery result to hand off to `houmao-shared-routines->houmao-agent-email-comms` for ordinary mailbox actions or `houmao-shared-routines->houmao-process-emails-via-gateway` for one open-mail round
-9. Use direct gateway `/v1/...` HTTP only when the task genuinely needs gateway-only control behavior and the exact live `gateway.base_url` is already available from current context or supported discovery.
-10. Load exactly one action page:
-   - `commands/discover.md`
-   - `commands/prompt.md`
-   - `commands/interrupt.md`
-   - `commands/gateway-queue.md`
-   - `commands/send-keys.md`
-   - `commands/mail.md`
-   - `commands/reset-context.md`
-11. Use the local references only when you need the intent matrix or the managed-agent HTTP route summary:
-   - `references/intent-matrix.md`
-   - `references/managed-agent-http.md`
-
-
-If the request does not map cleanly to this workflow, use the native planning tool to build a step-by-step plan from the owning skill, this procedure, its constraints, available references, and the user request, then execute the plan.
 ## Missing Input Questions
 
 - Recover required values from the current prompt first and recent chat context second, but only when the user stated them explicitly.
@@ -146,18 +136,18 @@ If the request does not map cleanly to this workflow, use the native planning to
 
 - Use `houmao-shared-routines->houmao-agent-inspect` when the user wants generic managed-agent inspection of current liveness, mailbox posture, runtime artifacts, logs, or direct tmux backing.
 - Use `commands/discover.md` when you first need to identify the target managed agent or discover current gateway and mailbox capability.
-- Use `commands/prompt.md` when the user wants one normal conversational turn; discover gateway availability first and prefer the gateway-backed prompt lane when a live gateway exists.
+- Use `commands/prompt.md` for one normal conversational turn through the managed prompt command.
 - Use `commands/interrupt.md` when the user wants the transport-neutral interrupt path for one managed agent.
-- Use `commands/gateway-queue.md` when the user explicitly wants a nondefault gateway prompt-admission policy, raw gateway-owned TUI inspection, or prompt-note provenance beyond the ordinary gateway-preferred prompt path.
+- Use `commands/gateway-queue.md` when the user explicitly wants a gateway prompt-admission policy, gateway-owned TUI inspection, or prompt-note provenance.
 - Use `commands/send-keys.md` when the user needs exact key delivery such as slash-command menus, arrow navigation, `Escape`, or partial typing in a live TUI session.
-- Use `commands/mail.md` when the target has mailbox capability and you need to route the work to the correct mailbox skill after resolving live bindings.
+- Use `commands/mail.md` to resolve contact or route work to the mailbox skill.
 - Use `commands/reset-context.md` when the user wants clear-context, reset-then-send, or next-prompt chat-session control.
 
 ## Guardrails
 
 - DO NOT guess the target managed agent, gateway base URL, mailbox capability, or intended messaging lane.
 - DO NOT present this skill as the owner of generic managed-agent inspection; use `houmao-shared-routines->houmao-agent-inspect` for that broader read-only work.
-- DO NOT skip live gateway discovery when prompt or outgoing mailbox routing depends on whether the target currently has a gateway.
+- DO NOT use gateway-specific control or a notifier round without verifying live gateway availability.
 - DO NOT treat raw `send-keys` as a substitute for ordinary prompt-turn work.
 - DO NOT redirect raw terminal shaping to `agents single ... prompt`, `agents self prompt`, or gateway prompt surfaces.
 - DO NOT guess a direct gateway host or port when the exact live `gateway.base_url` is not already available.
