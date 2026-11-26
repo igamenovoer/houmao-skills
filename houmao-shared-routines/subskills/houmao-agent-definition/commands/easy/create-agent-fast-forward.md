@@ -36,12 +36,12 @@ This workflow creates or selects a specialist, creates or updates a project prof
    - derive the ordinary mailbox defaults as principal id `HOUMAO-<agent-name>` and address `<agent-name>@houmao.localhost` unless the user supplied explicit mailbox identity values;
    - do not manually preregister the per-agent account during fast-forward; store the mailbox defaults so the later `project agents launch --profile <profile>` command creates the agent mailbox automatically.
 6. Generate `project.profile` with only `name`, `specialist`, and `credential`, then store launch defaults through the maintained profile `create|set` command fields. Store filesystem mailbox posture by default: `--mail-transport filesystem`, `--mail-root <selected-root>`, `--mail-principal-id <principal-id>`, and `--mail-address <address>`.
-7. Print the exact launch command by rendering `project.agents.launch`, omitting `--headless` when launch posture is unspecified and TUI/local-interactive launch is supported.
-8. Report durable identity facts and stored posture, including mailbox root, principal id, address, and that unspecified launch posture is TUI/local-interactive preferred when supported.
+7. Print the exact `project agents launch --profile <profile>` command. Include a launch-level `--mode` only for a requested one-shot override.
+8. Report the intended mode, mailbox root, principal ID, and address. For a profile without a stored mode, report the [tool default](../../references/common/profile-lanes.md#qualified-run-modes).
 9. Stop. Do not run the launch command.
 
-
 If the request does not map cleanly to this workflow, use the native planning tool to build a step-by-step plan from the owning skill, this procedure, its constraints, available references, and the user request, then execute the plan.
+
 ## Defaults To Store
 
 - specialist name
@@ -50,23 +50,27 @@ If the request does not map cleanly to this workflow, use the native planning to
 - default filesystem mailbox posture: `--mail-transport filesystem`, `--mail-principal-id HOUMAO-<agent-name>`, `--mail-address <agent-name>@houmao.localhost`, `--mail-root <selected-root>`
 - workdir: `--workdir`
 - prompt mode: omit unless the user explicitly asks to persist one; prompt mode does not imply headless execution. For Kimi, prompt mode is the managed no-question control and should not be replaced with raw `--auto` or `--yolo` launch flags
-- launch posture: prefer TUI/local-interactive when supported; store `--headless` only when explicitly requested or required by the selected tool/lane; Kimi is TUI/local-interactive capable here
+- run mode: store a requested qualified `--mode headless|service|tui|web` on the profile (`Claude`: `headless|tui`; `Codex`: `headless|service|tui`; `Kimi`: `headless|service|tui|web`; `DSH`: `headless|service|web`, default `web`); optional `--headless-display-style` and `--headless-display-detail`
 - model: `--model`
 - reasoning: `--reasoning-level`
 - env: repeatable `--env-set NAME=value`
 - auth override: `--auth`
+- system-skill and project-skill overrides: `--system-skill-pack`, `--system-skills-mode`, `--no-system-skills`, `--add-registered-skill`, `--add-private-skill`, `--add-private-skill-symlink`
 - explicit mailbox overrides when supplied: `--mail-principal-id`, `--mail-address`, `--mail-root`, `--mail-base-url`, `--mail-jmap-url`, `--mail-management-url`
-- gateway posture: `--no-gateway`, `--gateway-port`
-- managed prompt header: `--managed-header`, `--no-managed-header`, repeatable `--managed-header-section SECTION=enabled|disabled`
+- gateway and relaunch posture: `--no-gateway`, `--gateway-port`, `--relaunch-chat-session-mode`, `--relaunch-chat-session-id`
+- managed prompt header (`MANAGED_PROMPT_HEADER_VERSION = 2`): `--managed-header`, `--no-managed-header`, repeatable `--managed-header-section SECTION=enabled|disabled`
 - prompt overlay: `--prompt-overlay-mode`, `--prompt-overlay-text`, `--prompt-overlay-file`
 - notifier appendix: `--gateway-mail-notifier-appendix-text`
 - memo seed: `--memo-seed-text`, `--memo-seed-file`, `--memo-seed-dir`
+- per-tool parameters: `--tool-params JSON-OR-@PATH` (`tool_params.permissions`)
+
+- When specialist-create tool or credential is omitted, apply Specialist Create Defaulting.
 
 ## Command Shapes
 
 ```text
 <chosen houmao-mgr launcher> project specialist get --name <specialist>
-<chosen houmao-mgr launcher> internals config-drafts generate --id project.specialist --intent '{"fields":{"name":"general-kimi","tool":"kimi","credential":"kimi-coding"}}'
+<chosen houmao-mgr launcher> internals config-drafts generate --id project.specialist --intent '{"fields":{"name":"general-kimi","tool":"kimi","credential":"fixture"}}'
 <chosen houmao-mgr launcher> project profile get --name <profile>
 <chosen houmao-mgr launcher> internals config-drafts generate --id project.profile --intent '{"fields":{"name":"reviewer-fast","specialist":"reviewer","credential":"reviewer-creds"}}'
 ```
@@ -111,20 +115,18 @@ Report:
 - project profile name
 - intended managed-agent name or agent id when known
 - initialized mailbox root and stored mailbox address/principal id
-- stored prompt mode, launch posture, workdir, auth override, mailbox posture, gateway posture, prompt overlay, notifier appendix, memo seed, model, reasoning, and env defaults
+- stored prompt mode, effective run mode, workdir, auth override, mailbox posture, gateway posture, prompt overlay, notifier appendix, memo seed, model, reasoning, and env defaults
 - exact launch command
 
 ## Guardrails
 
-- Do not launch the managed agent.
-- Do not guess missing specialist, profile, tool, credential, managed-agent identity, workdir, gateway, prompt, model, or env inputs.
-- Do not persist profile `--headless` or include launch-command `--headless` by default for TUI-capable tools.
-- Do not persist profile `--prompt-mode` unless prompt mode is explicit in the user request or recovered explicit context.
-- Do not treat unattended prompt mode as evidence that headless launch was requested.
-- Do not add raw Kimi `--auto` or `--yolo` launch flags to achieve managed unattended mode.
-- When specialist-create tool or credential is omitted, apply Specialist Create Defaulting.
-- Do not continue if defaulting finds no Houmao target or no registered credentials; report the suggested fix.
-- Do not skip default mailbox setup merely because the user did not mention mailbox; initialize the mailbox root and store default filesystem mailbox posture on the profile.
-- Do not manually preregister the same-root ordinary per-agent mailbox address during fast-forward; the later mailbox-backed launch creates the agent mailbox from the stored profile defaults.
-- Do not describe the ordinary mailbox address as `HOUMAO-<agent-name>@houmao.localhost`; `HOUMAO-<agent-name>` is the principal id, and `<agent-name>@houmao.localhost` is the address.
-- Do not treat `create-agent-fast-forward` as broad live-agent lifecycle work.
+- DO NOT launch the managed agent.
+- DO NOT guess missing specialist, profile, tool, credential, managed-agent identity, workdir, gateway, prompt, model, or env inputs.
+- DO NOT persist profile `--prompt-mode` unless prompt mode is explicit in the user request or recovered explicit context.
+- DO NOT treat unattended prompt mode as evidence that headless launch was requested.
+- DO NOT add raw Kimi `--auto` or `--yolo` launch flags to achieve managed unattended mode.
+- DO NOT continue if defaulting finds no Houmao target or no registered credentials; report the suggested fix.
+- DO NOT skip default mailbox setup merely because the user did not mention mailbox; initialize the mailbox root and store default filesystem mailbox posture on the profile.
+- DO NOT manually preregister the same-root ordinary per-agent mailbox address during fast-forward; the later mailbox-backed launch creates the agent mailbox from the stored profile defaults.
+- DO NOT describe the ordinary mailbox address as `HOUMAO-<agent-name>@houmao.localhost`; `HOUMAO-<agent-name>` is the principal id, and `<agent-name>@houmao.localhost` is the address.
+- DO NOT treat `create-agent-fast-forward` as broad live-agent lifecycle work.

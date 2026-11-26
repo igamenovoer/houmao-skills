@@ -13,18 +13,24 @@ Use this action for ordinary managed-agent outbound shared mailbox messages.
 
 If the caller is acting as operator and needs to leave an operator-origin note in a managed agent mailbox, use `commands/post.md` instead of ordinary `send`.
 
-Use `POST /v1/mail/send` to create one new outbound shared mailbox message.
+Use the known recipient address for the explicit channel. If the request names a peer and omits its address, read `houmao-mgr agents single --agent-name <name> mail resolve-live`. Published contact is sufficient for addressing the message. Delivery checks registration independently of recipient readiness and gateway status.
+
+Run the scoped command with the sender's verified binding ID for that channel.
 
 ```bash
-curl -sS -X POST "$GATEWAY_BASE_URL/v1/mail/send" \
-  -H 'content-type: application/json' \
-  --data '{"schema_version":1,"to":["recipient@houmao.localhost"],"subject":"...","body_content":"...","attachments":[]}'
+houmao-mgr agents self mail send --channel "$MAIL_CHANNEL" --expected-binding-id "$BINDING_ID" \
+  --to "$RECIPIENT" --subject "$SUBJECT" --body-content "$BODY"
 ```
 
-Use the exact `gateway.base_url` resolved for this turn.
-
-When no live gateway facade is available, run the direct fallback command:
+Report `status` and the top-level `message_ref` from this receipt. `status: verified` and `authoritative: true` confirm an acknowledged write. Choose `--print-json` on the first send if you need structured output. Use read-only `peek` for details on the sender's original channel and binding.
 
 ```bash
-<chosen houmao-mgr launcher> agents self mail send --to <recipient> --subject <subject> --body-content <body>
+houmao-mgr --print-json agents self mail peek --channel "$MAIL_CHANNEL" \
+  --expected-binding-id "$BINDING_ID" --message-ref "$RECEIPT_REF"
 ```
+
+If the outcome is uncertain or the result only confirms submission, keep the receipt's request ID when present. Check `mail list --box sent` on the sender's original channel and binding when authorized. Report the outcome as unresolved if the read is unavailable or inconclusive.
+
+A gateway send requires `mail.send` on the selected binding. A request carrying owner-file attachments also requires `mail.attachment.owner_file` on that binding. [Write Permissions](../references/endpoint-contract.md#write-permissions)
+
+Interpret `transport_evidence` on verified writes as offline deposit or provider submission. Confirm uncertainty on the original binding. The receipt does not disclose recipient Inbox placement.

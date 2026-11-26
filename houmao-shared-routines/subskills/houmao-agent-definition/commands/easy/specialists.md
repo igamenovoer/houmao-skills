@@ -38,7 +38,7 @@ Use this subskill when the user wants to create, inspect, update, list, or remov
 For `create`, use the CLI-owned config draft before running the maintained command:
 
 ```text
-<chosen houmao-mgr launcher> internals config-drafts generate --id project.specialist --intent '{"fields":{"name":"general-kimi","tool":"kimi","credential":"kimi-coding"}}'
+<chosen houmao-mgr launcher> internals config-drafts generate --id project.specialist --intent '{"fields":{"name":"general-kimi","tool":"kimi","credential":"fixture"}}'
 ```
 
 The `project.specialist` config draft is intentionally minimal. Its JSON intent must contain a top-level `fields` object whose only draft fields are `name`, `tool`, and `credential`. For prompt content, setup changes, model/reasoning, skills, env records, system-skill policy, mailbox posture, or credential material, use the maintained `project specialist create|set` command fields directly instead of adding them to the draft intent.
@@ -50,24 +50,27 @@ For `set`, keep the maintained patch command explicit and include only the user-
 Common specialist inputs:
 
 - `--name`
-- `--tool claude|codex|kimi`
+- `--tool claude|codex|kimi|dsh`
 - `--credential <name>`
 - `--system-prompt` or `--system-prompt-file`
 - `--setup <name>`; default is `default`
 - `--no-unattended` only when the user explicitly wants `as_is`; do not invent this flag from preference. For Kimi TUI automation, keep the default unattended prompt mode instead of adding raw Kimi permission flags.
 - `--model`
 - `--reasoning-level`
-- repeatable `--with-skill <dir>`
+- repeatable `--skill <registered-project-skill>` or `--with-skill <dir>` (registers in `.houmao/content/skills/` and binds)
 - repeatable `--env-set NAME=value`
+- managed system-skill policy: `--system-skill-pack <admin|agent>`, `--system-skills-mode default|extend|replace|none`, `--no-system-skills`
+- layered per-tool parameters: `--tool-params JSON-OR-@PATH` (including `tool_params.permissions` and adapter-specific runtime settings)
 
-For Codex GPT-5.6, normalized reasoning level 0 is invalid. Sol and Terra expose six ordered levels (`low`, `medium`, `high`, `xhigh`, `max`, `ultra`); Luna exposes five and ends at `max`. Higher normalized values saturate at the model maximum. For Kimi config-backed models, Houmao reads the selected model alias's ordered `support_efforts` catalog and applies effective overrides; level 0 is valid only when the model is not `always_thinking`. Do not invent normalized reasoning levels for Kimi env-model credentials because that lane has no ordered catalog; leave `--reasoning-level` unset and preserve native effort environment configuration.
+For Codex GPT-5.6, normalized reasoning level 0 is invalid. Sol and Terra expose six ordered levels (`low`, `medium`, `high`, `xhigh`, `max`, `ultra`), and Luna exposes five through `max`. Higher values saturate at the model maximum. For Kimi, select an alias from native TOML. Positive reasoning levels index the alias's effective `support_efforts` from 1 and use its exact labels. Level 0 requires a model that permits thinking off. Leave the numeric override unset to use native defaults.
 
 Tool-specific auth inputs:
 
 - Claude: `--api-key`, optional `--claude-auth-token`, optional `--claude-oauth-token`, optional `--claude-config-dir`, optional `--base-url`, optional `--claude-model`
 - Claude optional bootstrap state: `--claude-state-template-file`; this is optional bootstrap state and not a credential-providing method
 - Codex: `--api-key`, optional `--base-url`, optional `--codex-org-id`, optional `--codex-auth-json`
-- Kimi: `--api-key`, optional `--base-url`, optional `--kimi-model-name`, optional `--provider-type`, optional `--kimi-code-home`, optional `--kimi-config-toml`, optional `--kimi-credential-json`
+- DSH: create an explicit DSH credential (`--adapter deepseek|pi-ai`, `--api-key`, `--base-url`, `--api-key-env`, `--base-url-env`) via `project credentials dsh add` and reference it with `--credential <name>`, or pass supported common `--api-key` / `--base-url` inputs when creating
+- Kimi accepts `--kimi-config-toml`, optionally with `--api-key` for a matching native key reference or `--kimi-credential-json` for OAuth. Use `--kimi-code-home` to import a supported OAuth home.
 
 ## Credential Discovery During Create
 
@@ -91,6 +94,7 @@ Load only the selected tool credential-kind reference when needed:
 
 - Claude: [../../../houmao-credential-mgr/references/claude-credential-kinds.md](../../../houmao-credential-mgr/references/claude-credential-kinds.md)
 - Codex: [../../../houmao-credential-mgr/references/codex-credential-kinds.md](../../../houmao-credential-mgr/references/codex-credential-kinds.md)
+- DSH: [../../../houmao-credential-mgr/references/dsh-credential-kinds.md](../../../houmao-credential-mgr/references/dsh-credential-kinds.md)
 - Kimi: [../../../houmao-credential-mgr/references/kimi-credential-kinds.md](../../../houmao-credential-mgr/references/kimi-credential-kinds.md)
 
 For Claude vendor-login files, normalize reuse requests to `--claude-config-dir <claude-config-root>`. If the user points at `.credentials.json`, use its parent directory.
@@ -116,17 +120,19 @@ Common update and clear inputs:
 - `--clear-reasoning-level`
 - repeatable `--env-set NAME=value`
 - `--clear-env`
+- `--system-skill-pack <admin|agent>`, `--system-skills-mode default|extend|replace|none`, `--no-system-skills`, `--clear-system-skills`
+- `--tool-params JSON-OR-@PATH`, `--clear-tool-params`
 
 ## Guardrails
 
-- Do not guess the specialist name, tool lane, credential name, or auth values.
-- Do not infer tool or credential from installed CLIs, project language, file names, vendor tool homes, or credential storage directory basenames.
-- Do not remove and recreate a project specialist for ordinary prompt, skill, setup, credential, prompt-mode, model, reasoning-level, or env edits; use `project specialist set`.
-- Do not use `project specialist set` for specialist rename or tool-lane changes. Ask whether to create a new specialist instead.
-- Do not enter credential discovery for list, get, set, remove, project profile creation, or launch.
-- Do not execute login flows or auth-generation helpers.
-- Do not treat `auto credentials` as a literal CLI flag.
-- Do not infer auth identity from `.houmao/` auth directory names.
-- Do not hand-author specialist config YAML skeletons; use `internals config-drafts generate` for supported minimal specialist config authoring.
-- Do not pass model, env, mailbox, prompt, skill, or credential material fields to `project.specialist` config drafts.
-- Do not add raw Kimi `--auto` or `--yolo` launch flags to specialists; use prompt mode for managed automation.
+- DO NOT guess the specialist name, tool lane, credential name, or auth values.
+- DO NOT infer tool or credential from installed CLIs, project language, file names, vendor tool homes, or credential storage directory basenames.
+- DO NOT remove and recreate a project specialist for ordinary prompt, skill, setup, credential, prompt-mode, model, reasoning-level, or env edits; use `project specialist set`.
+- DO NOT use `project specialist set` for specialist rename or tool-lane changes. Ask whether to create a new specialist instead.
+- DO NOT enter credential discovery for list, get, set, remove, project profile creation, or launch.
+- DO NOT execute login flows or auth-generation helpers.
+- DO NOT treat `auto credentials` as a literal CLI flag.
+- DO NOT infer auth identity from `.houmao/` auth directory names.
+- DO NOT hand-author specialist config YAML skeletons; use `internals config-drafts generate` for supported minimal specialist config authoring.
+- DO NOT pass model, env, mailbox, prompt, skill, or credential material fields to `project.specialist` config drafts.
+- DO NOT add raw Kimi `--auto` or `--yolo` launch flags to specialists; use prompt mode for managed automation.

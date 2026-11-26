@@ -1,17 +1,35 @@
 ---
-skill_invocation_notation: >
-  Top-level skill entrypoints use SKILL.md. Parent-scoped subskill entrypoints use
-  SKILL-MAIN.md and are loaded explicitly through their parent; nested SKILL.md is
-  accepted only as legacy input when SKILL-MAIN.md is absent.
-  Skill and subskill entrypoints use bare object paths: `X` invokes skill X and
-  `X->Y->Z` invokes subskill Z. Subcommands use parenthesized components:
-  `X->cmd()` invokes a direct subcommand, `X->Y->cmd()` invokes a subcommand of
-  subskill Y, and `X->parent()->child()` invokes child subcommand child exposed
-  by parent subcommand parent. Intermediate subcommands act as object generators.
-  Forms such as `X()` and `X->Y()` are invalid for skill or subskill entrypoints.
+metadata:
+  skill_invocation_notation: >
+    Top-level skill entrypoints use SKILL.md. Parent-scoped subskill entrypoints use
+    SKILL-MAIN.md and are loaded explicitly through their parent; nested SKILL.md is
+    accepted only as legacy input when SKILL-MAIN.md is absent.
+    Skill and subskill entrypoints use bare object paths: `X` invokes skill X and
+    `X->Y->Z` invokes subskill Z. Subcommands use parenthesized components:
+    `X->cmd()` invokes a direct subcommand, `X->Y->cmd()` invokes a subcommand of
+    subskill Y, and `X->parent()->child()` invokes child subcommand child exposed
+    by parent subcommand parent. Intermediate subcommands act as object generators.
+    Forms such as `X()` and `X->Y()` are invalid for skill or subskill entrypoints.
 ---
 
 # Notifier-Prompt-Driven Mail Loop
+
+## Workflow
+
+1. Confirm the target participant has an explicitly selected offline or online binding and a live attached gateway. Retain its binding ID; canonical identity never selects delivery.
+2. Use `houmao-shared-routines->houmao-agent-gateway` to inspect or enable the gateway mail-notifier.
+3. If the loop needs follow-up tick behavior, configure notifier appendix guidance that says which tick to run after mail processing.
+4. Send loop mail through `houmao-shared-routines->houmao-agent-email-comms`, generated loop mail tooling, or the gateway `/v1/mail/{channel}/send|post|reply` surface.
+5. Include a short `notify_block` only when the sender needs prominent wake-up guidance in the notifier prompt.
+6. When the notifier prompt arrives, use `houmao-shared-routines->houmao-process-emails-via-gateway` for the current open-mail round when available.
+7. For each relevant loop mail item, invoke the matching generated on-event behavior or apply the loop-specific event procedure.
+8. Send required replies through maintained mail support.
+9. File completed mail after required work and replies succeed. Use ordinary archive where supported or report the completed items for owner filing.
+10. If the prompt or loop contract says to tick, run the specified on-tick behavior once.
+11. End the chat turn. Do not wait for more mail inside the same turn.
+
+
+If the request does not map cleanly to this workflow, use the native planning tool to build a step-by-step plan from the owning skill, this procedure, its constraints, available references, and the user request, then execute the plan.
 
 Use this pattern when a Houmao-managed agent loop is driven by mailbox notifications: the gateway mail-notifier detects open mail, prompts the target agent, the agent processes one bounded mail round, optionally runs one bounded tick, then ends the chat turn.
 
@@ -49,7 +67,7 @@ The runtime model is:
 6. The agent processes relevant mail through maintained Houmao mail support.
 7. The agent invokes loop-specific on-event behavior for the received message family when applicable.
 8. The agent invokes one on-tick pass after mail processing when the notifier prompt or loop contract says to do so.
-9. The agent archives only successfully processed mail.
+9. The agent archives completed mail only where supported. Protected bindings reserve filing for the mailbox owner.
 10. The agent ends the chat turn.
 
 There is no separate periodic tick driver. On-tick skills are invoked from a notifier or operator prompt turn, do one bounded pass, and stop.
@@ -59,7 +77,7 @@ There is no separate periodic tick driver. On-tick skills are invoked from a not
 Use these maintained Houmao skills together:
 
 - `houmao-shared-routines->houmao-agent-gateway` for gateway attach, discovery, and mail-notifier enable/status/disable.
-- `houmao-shared-routines->houmao-process-emails-via-gateway` for the round-oriented open-mail workflow after a notifier prompt supplies the gateway base URL.
+- `houmao-shared-routines->houmao-process-emails-via-gateway` for the round-oriented open-mail workflow after a notifier prompt supplies the exact gateway URL, channel, and expected binding ID.
 - `houmao-shared-routines->houmao-agent-email-comms` for lower-level mailbox status, list, peek, read, send, reply, mark, move, and archive operations.
 - `houmao-shared-routines->houmao-agent-messaging` only when the loop also needs explicit prompt or interrupt routing outside ordinary mail.
 
@@ -88,58 +106,42 @@ sequenceDiagram
     R-->>G: Finish chat turn
 ```
 
-## Workflow
-
-1. Confirm the target participant has a mailbox binding and live attached gateway.
-2. Use `houmao-shared-routines->houmao-agent-gateway` to inspect or enable the gateway mail-notifier.
-3. If the loop needs follow-up tick behavior, configure notifier appendix guidance that says which tick to run after mail processing.
-4. Send loop mail through `houmao-shared-routines->houmao-agent-email-comms`, generated loop mail tooling, or the gateway `/v1/mail/send|post|reply` surface.
-5. Include a short `notify_block` only when the sender needs prominent wake-up guidance in the notifier prompt.
-6. When the notifier prompt arrives, use `houmao-shared-routines->houmao-process-emails-via-gateway` for the current open-mail round when available.
-7. For each relevant loop mail item, invoke the matching generated on-event behavior or apply the loop-specific event procedure.
-8. Send required replies through maintained mail support.
-9. Archive the processed mail only after required work and required replies succeed.
-10. If the prompt or loop contract says to tick, run the specified on-tick behavior once.
-11. End the chat turn. Do not wait for more mail inside the same turn.
-
-
-If the request does not map cleanly to this workflow, use the native planning tool to build a step-by-step plan from the owning skill, this procedure, its constraints, available references, and the user request, then execute the plan.
 ## Gateway Mail API Contract
 
-When a notifier prompt supplies `Gateway: <base-url>`, the live mailbox facade is available under that base URL.
+Every notified round requires `Gateway: <base-url>`, `channel`, and `expected_binding_id`. Missing context or a binding mismatch ends the round; do not rediscover a replacement. Every lifecycle JSON body carries `"schema_version": 3` and the same `expected_binding_id`, including fresh `send`/`post`, and omits the rejected `include_body` field in list requests. CLI receipts carry `message_ref` and HTTP action responses carry `message.message_ref`. Use same-binding `peek` when stored details are needed.
 
 Common routes:
 
 - `GET /v1/mail/status`: confirm transport, principal id, mailbox address, and binding version.
-- `POST /v1/mail/list`: list message metadata; set `include_body=true` only when full bodies are needed.
-- `POST /v1/mail/peek`: inspect one message without marking it read.
-- `POST /v1/mail/read`: inspect one message and mark it read.
-- `POST /v1/mail/reply`: reply to one message by opaque `message_ref`.
-- `POST /v1/mail/send`: send a new participant mail item.
-- `POST /v1/mail/post`: post an operator-origin mailbox note.
-- `POST /v1/mail/mark|move|archive`: mutate read, answered, archived, or box state.
-- `GET|PUT|DELETE /v1/mail-notifier`: inspect, configure, or disable notifier polling.
+- `POST /v1/mail/{channel}/list`: list message metadata (`limit: 50`, max `200`, no `include_body`); fetch selected bodies explicitly with `peek`/`read`.
+- `POST /v1/mail/{channel}/peek`: inspect one message without marking it read.
+- `POST /v1/mail/{channel}/read`: inspect one message and mark it read.
+- `POST /v1/mail/{channel}/reply`: reply to one message by opaque `message_ref`.
+- `POST /v1/mail/{channel}/send`: send a new participant mail item.
+- `POST /v1/mail/{channel}/post`: post an operator-origin mailbox note.
+- `POST /v1/mail/{channel}/mark`: update permitted flags. Use `move`, `archive`, or archive-equivalent marks only when the binding permits ordinary placement actions.
+- `GET|PUT|DELETE /v1/mail-notifier/{channel}`: inspect, configure, or disable notifier polling.
 
-`message_ref` and `thread_ref` are opaque. Do not parse filesystem ids, JMAP ids, timestamps, paths, or routing facts out of them. Store them only as references for reply, archive, audit, and recovery.
+`message_ref` and `thread_ref` are opaque. Do not parse filesystem ids, JMAP ids, timestamps, paths, or routing facts out of them. Store them only as references for reply, archive, audit, and recovery. When participants coordinate through a CCCC group instead of Houmao `/v1/mail/*`, use `houmao-cccc` push/pull/delivery commands (see [../references/shared-loop-ledger-and-resend.md](../references/shared-loop-ledger-and-resend.md)) without mixing channels.
 
-Minimal check/read/reply/archive shape:
+Minimal check/read/reply/archive shape (`schema_version: 3`). Run the archive example only when the pinned binding permits ordinary archive.
 
 ```bash
-curl -sS "$GATEWAY_BASE_URL/v1/mail/list" \
+curl -sS "$GATEWAY_BASE_URL/v1/mail/$MAIL_CHANNEL/list" \
   -H 'content-type: application/json' \
-  -d '{"schema_version":1,"box":"inbox","archived":false,"include_body":false}'
+  -d '{"schema_version":3,"expected_binding_id":"<selected binding_id>","box":"inbox","archived":false,"limit":50}'
 
-curl -sS "$GATEWAY_BASE_URL/v1/mail/read" \
+curl -sS "$GATEWAY_BASE_URL/v1/mail/$MAIL_CHANNEL/read" \
   -H 'content-type: application/json' \
-  -d '{"schema_version":1,"message_ref":"<message-ref>"}'
+  -d '{"schema_version":3,"expected_binding_id":"<selected binding_id>","message_ref":"<message-ref>"}'
 
-curl -sS "$GATEWAY_BASE_URL/v1/mail/reply" \
+curl -sS "$GATEWAY_BASE_URL/v1/mail/$MAIL_CHANNEL/reply" \
   -H 'content-type: application/json' \
-  -d '{"schema_version":1,"message_ref":"<message-ref>","body_content":"Done.","attachments":[]}'
+  -d '{"schema_version":3,"expected_binding_id":"<selected binding_id>","message_ref":"<message-ref>","body_content":"Done.","attachments":[]}'
 
-curl -sS "$GATEWAY_BASE_URL/v1/mail/archive" \
+curl -sS "$GATEWAY_BASE_URL/v1/mail/$MAIL_CHANNEL/archive" \
   -H 'content-type: application/json' \
-  -d '{"schema_version":1,"message_refs":["<message-ref>"]}'
+  -d '{"schema_version":3,"expected_binding_id":"<selected binding_id>","message_refs":["<message-ref>"]}'
 ```
 
 Prefer the maintained mail skills over raw `curl` during normal agent work. Use raw HTTP only when debugging, documenting, or implementing a generated harness surface that has an explicit gateway base URL.
@@ -151,7 +153,7 @@ The gateway mail-notifier renders one prompt from the packaged notifier template
 - optional sender-authored notify blocks in a prepend slot,
 - tool-specific mailbox skill guidance,
 - notifier mode guidance,
-- `Gateway: <base-url>`,
+- the exact `Gateway: <base-url>`, selected channel, and expected binding ID,
 - a compact `/v1/mail/*` API summary,
 - optional `appendix_text`,
 - optional sender-authored notify blocks in an append slot.
@@ -179,7 +181,7 @@ There are two authoring paths.
 Body fence path:
 
 ```bash
-pixi run houmao-mgr agents single --agent-name sender mail send \
+pixi run houmao-mgr agents single --agent-name sender mail send --channel offline \
   --to receiver@houmao.localhost \
   --subject "Loop handoff" \
   --body-content $'Loop handoff details are in this message.\n\n```houmao-notify\nAfter reading this handoff, run receiver-on-handoff-received, then run receiver-on-schedule-tick once.\n```'
@@ -188,7 +190,7 @@ pixi run houmao-mgr agents single --agent-name sender mail send \
 Explicit field path:
 
 ```bash
-pixi run houmao-mgr agents single --agent-name receiver mail post \
+pixi run houmao-mgr agents single --agent-name receiver mail post --channel offline \
   --subject "Continue loop" \
   --body-content "Operator note for the current loop." \
   --notify-block "Process loop mail, run the lead tick once, then stop." \
@@ -227,11 +229,11 @@ Do not run ticks in a loop. Do not sleep until the next tick. Do not keep the ch
 
 ## Guardrails
 
-- Do not implement mailbox polling in generated skills.
-- Do not ask agents to sleep, poll, tail logs, or wait in-chat for loop progress.
-- Do not describe on-tick skills as periodic background workers.
-- Do not rely on a hidden external periodic driver to invoke ticks.
-- Do not archive mail before required replies and record updates succeed.
-- Do not store important loop semantics only in notifier appendix text or notify blocks.
-- Do not parse `message_ref` or `thread_ref`.
-- Do not use this pattern as a replacement for dedicated loop planning when topology, execplan generation, or run control is required.
+- DO NOT implement mailbox polling in generated skills.
+- DO NOT ask agents to sleep, poll, tail logs, or wait in-chat for loop progress.
+- DO NOT describe on-tick skills as periodic background workers.
+- DO NOT rely on a hidden external periodic driver to invoke ticks.
+- DO NOT archive mail before required replies and record updates succeed.
+- DO NOT store important loop semantics only in notifier appendix text or notify blocks.
+- DO NOT parse `message_ref` or `thread_ref`.
+- DO NOT use this pattern as a replacement for dedicated loop planning when topology, execplan generation, or run control is required.

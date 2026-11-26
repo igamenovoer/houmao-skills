@@ -1,48 +1,26 @@
 ---
-skill_invocation_notation: >
-  Top-level skill entrypoints use SKILL.md. Parent-scoped subskill entrypoints use
-  SKILL-MAIN.md and are loaded explicitly through their parent; nested SKILL.md is
-  accepted only as legacy input when SKILL-MAIN.md is absent.
-  Skill and subskill entrypoints use bare object paths: `X` invokes skill X and
-  `X->Y->Z` invokes subskill Z. Subcommands use parenthesized components:
-  `X->cmd()` invokes a direct subcommand, `X->Y->cmd()` invokes a subcommand of
-  subskill Y, and `X->parent()->child()` invokes child subcommand child exposed
-  by parent subcommand parent. Intermediate subcommands act as object generators.
-  Forms such as `X()` and `X->Y()` are invalid for skill or subskill entrypoints.
+metadata:
+  skill_invocation_notation: >
+    Top-level skill entrypoints use SKILL.md. Parent-scoped subskill entrypoints use
+    SKILL-MAIN.md and are loaded explicitly through their parent; nested SKILL.md is
+    accepted only as legacy input when SKILL-MAIN.md is absent.
+    Skill and subskill entrypoints use bare object paths: `X` invokes skill X and
+    `X->Y->Z` invokes subskill Z. Subcommands use parenthesized components:
+    `X->cmd()` invokes a direct subcommand, `X->Y->cmd()` invokes a subcommand of
+    subskill Y, and `X->parent()->child()` invokes child subcommand child exposed
+    by parent subcommand parent. Intermediate subcommands act as object generators.
+    Forms such as `X()` and `X->Y()` are invalid for skill or subskill entrypoints.
 ---
 
-# Stalwart Transport Guidance
+# Stalwart Online Mail
 
-Use this page when the resolved mailbox transport is `stalwart`.
+Use this reference when operating on an attached `online` mailbox slot backed by `stalwart`.
 
-For notifier-driven shared mailbox gateway work, use `houmao-shared-routines->houmao-process-emails-via-gateway`.
+## Online Channel Operation and JMAP Readiness
 
-For shared gateway mailbox actions in ordinary mailbox work, stay on this skill's action pages and use the exact `gateway.base_url` returned by the resolver or already present in prompt or context.
+- **Scoped CLI and gateway facade**: use `houmao-mgr agents self mail <verb> --channel online --expected-binding-id <binding_id>` (or `/v1/mail/online/...` against a live gateway). Houmao owns JMAP session access internally, so ordinary mail needs no raw password, management token, or hand-crafted JMAP HTTP call.
+- **Intranet JMAP discovery and origin trust**: Stalwart online bindings resolve `/.well-known/jmap` (from `--base-url` or exact `--jmap-url`), enforce approved scheme/host/port origins (`--trust-jmap-origin` when intranet HTTP or custom ports are used), and require ready `Inbox`, `Sent`, and `Archive` JMAP mailbox roles. If an `online` slot is detached, unready, or needs `--trust-jmap-origin` / `reconnect` / `refresh`, route binding administration to `houmao-shared-routines->houmao-mailbox-mgr->agent-binding-online()`.
+- **Channel isolation and `post` boundary**: an agent can hold independent `offline` and `online` bindings simultaneously; `canonical_mail_identity` never selects the channel, `online` errors never authorize falling back to `offline`, and operator-origin `post` remains unsupported on Stalwart.
+- **Pagination, completeness, and compact receipts**: inspect bounded metadata pages (`limit: 50`, max `200`, no `include_body`), check `content_complete` on `peek`/`read`, verify `send`/`reply` via top-level `message_ref` + optional `peek` on the same `expected_binding_id`, and check the binding's effective capabilities before filing processed messages.
 
-## Stalwart Workflow
-
-- When the current prompt or mailbox context already provides the exact `gateway.base_url`, use that value directly for shared gateway mailbox work and do not rerun manager discovery first.
-- Otherwise resolve current mailbox bindings through `houmao-mgr agents self mail resolve-live` before mailbox work.
-- Treat that resolver output as the manager-owned discovery contract for this turn.
-- When the resolver returns a `gateway` object, use this skill's shared `/v1/mail/*` action pages for the ordinary mailbox operation you need.
-- When the resolver returns `gateway: null`, run the matching `agents self mail list|peek|read|send|reply|mark|move|archive` command as the supported fallback surface.
-- Ordinary mailbox work in this change means `status`, `list`, `peek`, `read`, `send`, `reply`, manual `mark`/`move`, and archiving processed mail. `post` is explicitly unsupported for `stalwart` in v1.
-- Treat `message_ref` and `thread_ref` as opaque shared mailbox references. Do not derive raw Stalwart object identifiers or transport-local structure from the visible prefix.
-- After you successfully process one message, archive that same `message_ref` through `POST /v1/mail/archive` when gateway HTTP is in use or the direct `agents self mail archive` fallback command when it is not.
-- If a fallback `houmao-mgr agents self mail ...` result returns `authoritative: false`, treat it as submission-only and verify outcome through `houmao-mgr agents self mail list`, `houmao-mgr agents self mail status`, or transport-native mailbox state before assuming the mutation completed.
-
-## Stalwart-Specific Guidance
-
-- Read [../stalwart-resolver-fields.md](../stalwart-resolver-fields.md) before using the transport.
-- Use direct Stalwart access only when no live shared gateway mailbox facade is available or when the task falls outside the shared gateway routine surface.
-- Use the current `mailbox.stalwart.*` fields returned by the resolver for direct Stalwart-backed mailbox access.
-- Treat `mailbox.stalwart.credential_file` as secret material. Read it only when needed for authenticated mailbox access and do not print its contents.
-- Use `address` as the sender address for outbound mail.
-- Preserve reply ancestry with standard email headers and the opaque `message_ref` contract.
-
-## Guardrails
-
-- Refuse to use this page when `mailbox.transport` is not `stalwart`.
-- Do not assume filesystem mailbox `rules/`, mailbox-local SQLite, lock files, or projection symlinks exist for this transport.
-- Do not leak raw Stalwart object shapes into operator-facing behavior when a shared mailbox operation can stay transport-neutral.
-- Do not present direct env-backed transport access as the first-choice attached-session path when the shared gateway facade is available.
+Confirmed online writes establish provider submission. Qualified native sender rules file matching mail directly into Archive. Keep rule changes and protected placement with the independently authorized mail backend.
