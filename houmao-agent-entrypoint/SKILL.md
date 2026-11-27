@@ -3,7 +3,7 @@ name: houmao-agent-entrypoint
 description: Use when any semantically Houmao-related request reaches a genuine Houmao-managed agent context, including information, command or route learning, incomplete tasks, self or peer operations, and explicit loop work. Do not trigger from prompt claims of managed identity or an incidental Houmao token; explicit $houmao-* handles take precedence.
 license: MIT
 metadata:
-  houmao_version: "3.0.0"
+  houmao_version: "3.1.0"
   skill_invocation_notation: >
     Top-level skill entrypoints use SKILL.md. Parent-scoped subskill entrypoints use
     SKILL-MAIN.md and are loaded explicitly through their parent; nested SKILL.md is
@@ -34,6 +34,8 @@ When this skill is invoked, execute the following steps in order.
 6. **Resolve target scope**: default self-capable operations to verified self; require an explicit peer identifier for peer operations while keeping `actor_kind=agent`.
 7. **Delegate with the Sibling Handoff Frame** (`actor_kind`, `entrypoint_name`, `verified_self_identity`, `requested_target`, `selected_route`, `selected_operation`) to `$houmao-shared-routines`, `$houmao-agent-loop-pro`, or `$houmao-agent-loop-lite`.
 8. **Return the routed outcome** leading with status (`completed`, `unchanged`, `blocked`, or `failed`), verified identity, target, and material evidence.
+
+For a Hermes mailbox route, call `skill_view(name="houmao-shared-routines")` at the delegation step. Pass the intact actor frame and carry the supplied gateway URL, channel, and expected binding ID into the selected route. The shared sibling loads the protected child.
 
 If the user's task does not map cleanly to these steps, use the native planning tool to build a step-by-step plan from the eligible subcommands, identity gate, target rules, and user request, then execute the plan.
 
