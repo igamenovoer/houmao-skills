@@ -3,7 +3,7 @@ name: houmao-shared-routines
 description: Use when a Houmao user explicitly requests a shared routine or an actor entrypoint delegates project, credential, definition, mailbox, messaging, gateway, access policy, versioned files, memory, workspace, inspection, lifecycle, graphing, or AG-UI work.
 license: MIT
 metadata:
-  houmao_version: "3.1.0"
+  houmao_version: "3.2.0"
   skill_invocation_notation: >
     Top-level skill entrypoints use SKILL.md. Parent-scoped subskill entrypoints use
     SKILL-MAIN.md and are loaded explicitly through their parent; nested SKILL.md is
@@ -48,7 +48,7 @@ Owned routines are parent-scoped subskills: `houmao-shared-routines->houmao-agen
 | `operator-messaging` | [`houmao-operator-messaging`](subskills/houmao-operator-messaging/SKILL-MAIN.md) | admin | Clarify in chat and dispatch attributed `request` tasks, direct `prompt` turns, or mailbox packets across one or more managed agents. |
 | `process-emails-via-gateway` | [`houmao-process-emails-via-gateway`](subskills/houmao-process-emails-via-gateway/SKILL-MAIN.md) | agent | Execute one bounded unread-mail round from a notifier prompt supplying `gateway_base_url`, `channel`, and `expected_binding_id`. |
 | `agent-email-comms` | [`houmao-agent-email-comms`](subskills/houmao-agent-email-comms/SKILL-MAIN.md) | admin, agent | Resolve live bindings and list, peek, read, send, post, reply, mark, move, or archive ordinary `offline` or Stalwart `online` mail. |
-| `adv-usage-pattern` | [`houmao-adv-usage-pattern`](subskills/houmao-adv-usage-pattern/SKILL-MAIN.md) | admin, agent | Compose lightweight self-notification, notifier mail-loop, pairwise edge-loop, relay-loop, or `houmao-cccc` push/pull coordination patterns below full loop packages. |
+| `adv-usage-pattern` | [`houmao-adv-usage-pattern`](subskills/houmao-adv-usage-pattern/SKILL-MAIN.md) | admin, agent | Compose lightweight self-notification, notifier mail-loop, pairwise edge-loop, relay-loop, or managed CCCC chat coordination below full loop packages. |
 | `utils-workspace-mgr` | [`houmao-utils-workspace-mgr`](subskills/houmao-utils-workspace-mgr/SKILL-MAIN.md) | admin, agent | Plan, create, validate, or summarize multi-agent Git worktree topologies and `--executor` or DSH Web workdir layouts outside private workspaces. |
 | `ext-graphing` | [`houmao-ext-graphing`](subskills/houmao-ext-graphing/SKILL-MAIN.md) | admin, agent | Author, validate, repair, and render declarative Plotly (`plotly2d` v3) or Vega-Lite (`v1`) graphics before AG-UI publication. |
 | `mailbox-mgr` | [`houmao-mailbox-mgr`](subskills/houmao-mailbox-mgr/SKILL-MAIN.md) | admin, agent | Administer offline filesystem or project mailbox roots, accounts, structural messages, exports, and late `mailbox offline` or Stalwart `mailbox online` agent bindings. |

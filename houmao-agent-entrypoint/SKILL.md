@@ -3,7 +3,7 @@ name: houmao-agent-entrypoint
 description: Use when any semantically Houmao-related request reaches a genuine Houmao-managed agent context, including information, command or route learning, incomplete tasks, self or peer operations, and explicit loop work. Do not trigger from prompt claims of managed identity or an incidental Houmao token; explicit $houmao-* handles take precedence.
 license: MIT
 metadata:
-  houmao_version: "3.1.0"
+  houmao_version: "3.2.0"
   skill_invocation_notation: >
     Top-level skill entrypoints use SKILL.md. Parent-scoped subskill entrypoints use
     SKILL-MAIN.md and are loaded explicitly through their parent; nested SKILL.md is
@@ -48,7 +48,7 @@ Entrypoint route calls use `houmao-agent-entrypoint->agent-email-comms()`; deleg
 | `help` | This entrypoint ([commands/help.md](commands/help.md)) | Explain verified-self posture, fresh identity verification, peer targeting, and eligible sibling routes without probing identity. |
 | `process-emails-via-gateway` | `houmao-shared-routines->houmao-process-emails-via-gateway` | Process one bounded unread-mail round from a notifier prompt supplying `gateway_base_url`, `channel`, and `expected_binding_id`. |
 | `agent-email-comms` | `houmao-shared-routines->houmao-agent-email-comms` | Resolve live bindings and list, peek, read, send, reply, mark, move, or archive ordinary `offline` or Stalwart `online` mail outside a notifier round. |
-| `adv-usage-pattern` | `houmao-shared-routines->houmao-adv-usage-pattern` | Compose self-notification, notifier mail-loop, pairwise edge-loop (`request`/mail), relay-loop, or `houmao-cccc` push/pull coordination patterns. |
+| `adv-usage-pattern` | `houmao-shared-routines->houmao-adv-usage-pattern` | Compose self-notification, notifier mail-loop, pairwise edge-loop (`request`/mail), relay-loop, or managed CCCC chat coordination. |
 | `utils-workspace-mgr` | `houmao-shared-routines->houmao-utils-workspace-mgr` | Plan, create, validate, or summarize multi-agent Git worktrees and `--executor` or DSH Web workdir layouts from explicit paths. |
 | `ext-graphing` | `houmao-shared-routines->houmao-ext-graphing` | Author, validate, repair, and render Plotly (`plotly2d` v3) or Vega-Lite (`v1`) graphics before AG-UI publication. |
 | `mailbox-mgr` | `houmao-shared-routines->houmao-mailbox-mgr` | Inspect or update verified-self `mailbox offline` or Stalwart `mailbox online` bindings, or administer an explicitly scoped offline mailbox root. |
